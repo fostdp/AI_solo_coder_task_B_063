@@ -78,6 +78,8 @@ class YieldPredictionResponse(BaseModel):
     predicted_yield: float
     is_risk: bool
     feature_importance: Optional[dict] = None
+    model_used: Optional[str] = None
+    imputed_features: Optional[list] = None
     timestamp: datetime
 
 

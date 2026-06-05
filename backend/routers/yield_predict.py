@@ -53,6 +53,8 @@ async def predict_yield(request: YieldPredictionRequest):
         predicted_yield=result["predicted_yield"],
         is_risk=is_risk,
         feature_importance=result.get("feature_importance"),
+        model_used=result.get("model_used"),
+        imputed_features=result.get("imputed_features"),
         timestamp=prediction_doc["timestamp"],
     )
 

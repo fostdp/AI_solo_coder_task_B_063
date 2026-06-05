@@ -6,6 +6,8 @@ import os
 from database import ensure_indexes, db_connected
 from routers import defects, yield_predict, root_cause, alerts, dashboard
 from services.demo_data import load_demo_data
+from services.mqtt_consumer import mqtt_consumer
+from services.alert_service import wechat_aggregator
 
 app = FastAPI(
     title="半导体晶圆缺陷检测与良率预测系统",
@@ -31,6 +33,14 @@ async def startup_event():
     await ensure_indexes()
     if db_connected:
         await load_demo_data()
+    await mqtt_consumer.start()
+    await wechat_aggregator.start()
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    await wechat_aggregator.stop()
+    await mqtt_consumer.stop()
 
 
 app.include_router(defects.router, prefix="/api/defects", tags=["defects"])
@@ -50,4 +60,9 @@ async def serve_frontend():
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "healthy", "service": "wafer-defect-detection", "db_connected": db_connected}
+    return {
+        "status": "healthy",
+        "service": "wafer-defect-detection",
+        "db_connected": db_connected,
+        "mqtt_consumer": mqtt_consumer.get_stats(),
+    }
