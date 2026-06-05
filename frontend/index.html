@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>半导体晶圆缺陷检测与良率预测系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-left">
+            <h1> semiconductor Wafer Defect Detection & Yield Prediction</h1>
+            <span class="header-subtitle">半导体晶圆缺陷检测与良率预测系统</span>
+        </div>
+        <div class="header-right">
+            <div class="header-stats">
+                <div class="stat-item">
+                    <span class="stat-label">晶圆总数</span>
+                    <span class="stat-value" id="stat-total-wafers">--</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">风险批次</span>
+                    <span class="stat-value stat-danger" id="stat-risk-wafers">--</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">活跃告警</span>
+                    <span class="stat-value stat-warning" id="stat-active-alerts">--</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">平均良率</span>
+                    <span class="stat-value" id="stat-avg-yield">--</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <nav class="tab-nav">
+        <button class="tab-btn active" data-tab="wafer-map">晶圆缺陷图</button>
+        <button class="tab-btn" data-tab="trend">缺陷趋势</button>
+        <button class="tab-btn" data-tab="ranking">良率排行</button>
+        <button class="tab-btn" data-tab="alerts">告警中心</button>
+        <button class="tab-btn" data-tab="root-cause">根因分析</button>
+    </nav>
+
+    <main class="app-main">
+        <section class="tab-panel active" id="panel-wafer-map">
+            <div class="wafer-layout">
+                <div class="wafer-sidebar">
+                    <div class="panel-section">
+                        <h3>晶圆选择</h3>
+                        <div class="form-group">
+                            <label>晶圆ID</label>
+                            <select id="wafer-select" class="form-control">
+                                <option value="">请选择晶圆...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>工序筛选</label>
+                            <select id="step-filter" class="form-control">
+                                <option value="">全部工序</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>缺陷类型</label>
+                            <select id="defect-type-filter" class="form-control">
+                                <option value="">全部类型</option>
+                                <option value="particle">颗粒 (红点)</option>
+                                <option value="scratch">划痕 (蓝叉)</option>
+                                <option value="pattern">图案缺陷 (黄三角)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="heatmap-toggle"> 显示热力图
+                            </label>
+                        </div>
+                    </div>
+                    <div class="panel-section">
+                        <h3>图例</h3>
+                        <div class="legend-item">
+                            <span class="legend-icon legend-particle"></span> 颗粒 (Particle)
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-icon legend-scratch"></span> 划痕 (Scratch)
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-icon legend-pattern"></span> 图案缺陷 (Pattern)
+                        </div>
+                    </div>
+                    <div class="panel-section">
+                        <h3>缺陷统计</h3>
+                        <div id="wafer-defect-stats" class="defect-stats">
+                            <p>请选择晶圆</p>
+                        </div>
+                    </div>
+                    <div class="panel-section">
+                        <button id="btn-predict-yield" class="btn btn-primary" disabled>预测良率</button>
+                        <div id="yield-result" class="yield-result"></div>
+                    </div>
+                </div>
+                <div class="wafer-canvas-container">
+                    <canvas id="wafer-canvas" width="600" height="600"></canvas>
+                </div>
+                <div class="wafer-info-panel" id="defect-detail-panel" style="display:none;">
+                    <div class="panel-header">
+                        <h3>缺陷详情</h3>
+                        <button class="btn-close" id="close-detail-panel">&times;</button>
+                    </div>
+                    <div class="panel-body">
+                        <div id="sem-image-container">
+                            <img id="sem-image" src="" alt="SEM Image" style="width:100%;display:none;">
+                        </div>
+                        <div id="defect-info">
+                            <table class="detail-table">
+                                <tr><td>缺陷ID</td><td id="detail-defect-id">--</td></tr>
+                                <tr><td>类型</td><td id="detail-defect-type">--</td></tr>
+                                <tr><td>坐标</td><td id="detail-coords">--</td></tr>
+                                <tr><td>严重度</td><td id="detail-severity">--</td></tr>
+                                <tr><td>工序</td><td id="detail-step">--</td></tr>
+                                <tr><td>时间</td><td id="detail-timestamp">--</td></tr>
+                            </table>
+                        </div>
+                        <div id="process-trace">
+                            <h4>工序追溯</h4>
+                            <div id="trace-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-panel" id="panel-trend">
+            <div class="chart-layout">
+                <div class="chart-card chart-large">
+                    <h3>日缺陷趋势</h3>
+                    <canvas id="defect-trend-chart"></canvas>
+                </div>
+                <div class="chart-card chart-medium">
+                    <h3>缺陷类型分布</h3>
+                    <canvas id="defect-type-pie-chart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-panel" id="panel-ranking">
+            <div class="chart-layout">
+                <div class="chart-card chart-large">
+                    <h3>工序良率排行榜</h3>
+                    <canvas id="step-yield-ranking-chart"></canvas>
+                </div>
+                <div class="chart-card chart-large">
+                    <h3>设备异常排名</h3>
+                    <canvas id="equipment-anomaly-chart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-panel" id="panel-alerts">
+            <div class="alert-layout">
+                <div class="alert-summary">
+                    <div class="alert-stat-card level1">
+                        <span class="alert-count" id="alert-level1-count">0</span>
+                        <span class="alert-label">一级工序告警</span>
+                    </div>
+                    <div class="alert-stat-card level2">
+                        <span class="alert-count" id="alert-level2-count">0</span>
+                        <span class="alert-label">二级批次告警</span>
+                    </div>
+                </div>
+                <div class="alert-table-container">
+                    <table class="alert-table">
+                        <thead>
+                            <tr>
+                                <th>级别</th>
+                                <th>告警信息</th>
+                                <th>关联晶圆</th>
+                                <th>关联工序</th>
+                                <th>时间</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="alert-table-body">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-panel" id="panel-root-cause">
+            <div class="root-cause-layout">
+                <div class="root-cause-input">
+                    <div class="form-group">
+                        <label>选择工序</label>
+                        <select id="rc-step-select" class="form-control">
+                            <option value="">请选择工序...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>时间窗口(小时)</label>
+                        <input type="number" id="rc-time-window" class="form-control" value="24" min="1" max="168">
+                    </div>
+                    <button id="btn-analyze-root-cause" class="btn btn-primary">执行根因分析</button>
+                </div>
+                <div class="root-cause-result" id="root-cause-result" style="display:none;">
+                    <div class="rc-card">
+                        <h3>分析结果</h3>
+                        <div class="rc-field">
+                            <span class="rc-label">空间分布模式</span>
+                            <span class="rc-value" id="rc-pattern">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">模式描述</span>
+                            <span class="rc-value" id="rc-pattern-desc">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">根因设备</span>
+                            <span class="rc-value rc-highlight" id="rc-root-equipment">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">置信度</span>
+                            <span class="rc-value" id="rc-confidence">--</span>
+                        </div>
+                    </div>
+                    <div class="rc-card">
+                        <h3>建议排查参数</h3>
+                        <div id="rc-param-suggestions"></div>
+                    </div>
+                    <div class="rc-card">
+                        <h3>空间统计</h3>
+                        <div id="rc-spatial-stats"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/wafer-canvas.js"></script>
+    <script src="/static/js/charts.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

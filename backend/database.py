@@ -1,0 +1,81 @@
+from motor.motor_asyncio import AsyncIOMotorClient
+from datetime import datetime
+
+MONGO_URI = "mongodb://localhost:27017"
+DATABASE_NAME = "wafer_defect_db"
+
+client = AsyncIOMotorClient(MONGO_URI, serverSelectionTimeoutMS=3000)
+db = client[DATABASE_NAME]
+
+db_connected = False
+
+
+def get_database():
+    return db
+
+
+async def check_connection():
+    global db_connected
+    try:
+        await client.admin.command('ping')
+        db_connected = True
+        return True
+    except Exception as e:
+        db_connected = False
+        print(f"[{datetime.now()}] MongoDB connection failed: {e}")
+        return False
+
+
+async def ensure_indexes():
+    global db_connected
+    connected = await check_connection()
+    if not connected:
+        print(f"[{datetime.now()}] Skipping index creation - MongoDB not available")
+        return
+
+    try:
+        collections = await db.list_collection_names()
+
+        if "defects" not in collections:
+            await db.create_collection("defects")
+        await db.defects.create_index("wafer_id")
+        await db.defects.create_index("step_id")
+        await db.defects.create_index("defect_type")
+        await db.defects.create_index("timestamp")
+        await db.defects.create_index([("wafer_id", 1), ("step_id", 1)])
+
+        if "wafers" not in collections:
+            await db.create_collection("wafers")
+        await db.wafers.create_index("wafer_id", unique=True)
+        await db.wafers.create_index("batch_id")
+        await db.wafers.create_index("status")
+
+        if "process_steps" not in collections:
+            await db.create_collection("process_steps")
+        await db.process_steps.create_index("step_id", unique=True)
+        await db.process_steps.create_index("equipment_id")
+
+        if "alerts" not in collections:
+            await db.create_collection("alerts")
+        await db.alerts.create_index("level")
+        await db.alerts.create_index("timestamp")
+        await db.alerts.create_index("status")
+
+        if "yield_predictions" not in collections:
+            await db.create_collection("yield_predictions")
+        await db.yield_predictions.create_index("wafer_id")
+        await db.yield_predictions.create_index("timestamp")
+
+        if "root_cause_analyses" not in collections:
+            await db.create_collection("root_cause_analyses")
+        await db.root_cause_analyses.create_index("step_id")
+        await db.root_cause_analyses.create_index("timestamp")
+
+        if "daily_stats" not in collections:
+            await db.create_collection("daily_stats")
+        await db.daily_stats.create_index("date")
+        await db.daily_stats.create_index("step_id")
+
+        print(f"[{datetime.now()}] Database indexes ensured.")
+    except Exception as e:
+        print(f"[{datetime.now()}] Error ensuring indexes: {e}")
