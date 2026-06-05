@@ -1,7 +1,8 @@
 from motor.motor_asyncio import AsyncIOMotorClient
 from datetime import datetime
+import os
 
-MONGO_URI = "mongodb://localhost:27017"
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
 DATABASE_NAME = "wafer_defect_db"
 
 client = AsyncIOMotorClient(MONGO_URI, serverSelectionTimeoutMS=3000)

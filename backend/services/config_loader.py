@@ -61,7 +61,11 @@ def get_root_cause_config() -> dict:
 
 def get_redis_config() -> dict:
     cfg = load_config()
-    return cfg.get("redis", _default_config()["redis"])
+    redis_cfg = cfg.get("redis", _default_config()["redis"])
+    env_url = os.getenv("REDIS_URL")
+    if env_url:
+        redis_cfg["url"] = env_url
+    return redis_cfg
 
 
 def get_stream_config() -> dict:
@@ -76,7 +80,14 @@ def get_alarm_config() -> dict:
 
 def get_mqtt_config() -> dict:
     cfg = load_config()
-    return cfg.get("mqtt", _default_config()["mqtt"])
+    mqtt_cfg = cfg.get("mqtt", _default_config()["mqtt"])
+    env_host = os.getenv("MQTT_BROKER_HOST")
+    if env_host:
+        mqtt_cfg["broker_host"] = env_host
+    env_port = os.getenv("MQTT_BROKER_PORT")
+    if env_port:
+        mqtt_cfg["broker_port"] = int(env_port)
+    return mqtt_cfg
 
 
 def _default_config() -> dict:

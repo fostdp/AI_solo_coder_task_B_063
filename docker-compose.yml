@@ -1,0 +1,133 @@
+version: "3.9"
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: wafer-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: wafer_admin
+      MONGO_INITDB_ROOT_PASSWORD: wafer_secure_2026
+      MONGO_INITDB_DATABASE: wafer_defect_db
+    volumes:
+      - mongo_data:/data/db
+      - ./scripts/mongo_init.js:/docker-entrypoint-initdb.d/mongo_init.js:ro
+    command: >
+      mongod
+      --wiredTigerCacheSizeGB 2
+      --shardsvr
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - wafer-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: wafer-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - wafer-net
+
+  mqtt-broker:
+    image: eclipse-mosquitto:2
+    container_name: wafer-mqtt-broker
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -t '$$SYS/test' -m 'health' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - wafer-net
+
+  fastapi:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: wafer-fastapi
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URI: "mongodb://wafer_admin:wafer_secure_2026@mongodb:27017"
+      REDIS_URL: "redis://redis:6379"
+      MQTT_BROKER_HOST: "mqtt-broker"
+      MQTT_BROKER_PORT: "1883"
+      GUNICORN_WORKERS: "4"
+      GUNICORN_TIMEOUT: "120"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mqtt-broker:
+        condition: service_healthy
+    networks:
+      - wafer-net
+
+  aoi-simulator:
+    build:
+      context: .
+      dockerfile: scripts/Dockerfile
+    container_name: wafer-aoi-simulator
+    restart: "no"
+    environment:
+      API_BASE: "http://fastapi:8000/api"
+      MQTT_BROKER: "mqtt-broker"
+      MQTT_PORT: "1883"
+      WAFER_COUNT: "100000"
+      STEP_COUNT: "200"
+      AOI_PER_STEP: "3"
+      BATCH_SIZE: "500"
+      DEFECT_INJECTION: "mixed"
+    depends_on:
+      fastapi:
+        condition: service_started
+    networks:
+      - wafer-net
+
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: wafer-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - fastapi
+    networks:
+      - wafer-net
+
+volumes:
+  mongo_data:
+  redis_data:
+
+networks:
+  wafer-net:
+    driver: bridge
