@@ -6,18 +6,19 @@ import os
 from database import ensure_indexes, db_connected
 from routers import defects, yield_predict, root_cause, alerts, dashboard
 from services.demo_data import load_demo_data
-from services.mqtt_consumer import mqtt_consumer
-from services.alert_service import wechat_aggregator
+from services.redis_streams import stream_bus
+from modules.mqtt_ingestor import mqtt_ingestor
+from modules.alarm_aggregator import alarm_aggregator
 
 app = FastAPI(
     title="半导体晶圆缺陷检测与良率预测系统",
     description="Wafer Defect Detection & Yield Prediction System",
-    version="1.0.0",
+    version="2.0.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:8000", "http://127.0.0.1:8000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -33,14 +34,20 @@ async def startup_event():
     await ensure_indexes()
     if db_connected:
         await load_demo_data()
-    await mqtt_consumer.start()
-    await wechat_aggregator.start()
+
+    redis_ok = await stream_bus.connect()
+    if redis_ok:
+        await stream_bus.start_consumers()
+
+    await mqtt_ingestor.start()
+    await alarm_aggregator.start()
 
 
 @app.on_event("shutdown")
 async def shutdown_event():
-    await wechat_aggregator.stop()
-    await mqtt_consumer.stop()
+    await alarm_aggregator.stop()
+    await mqtt_ingestor.stop()
+    await stream_bus.disconnect()
 
 
 app.include_router(defects.router, prefix="/api/defects", tags=["defects"])
@@ -63,6 +70,8 @@ async def health_check():
     return {
         "status": "healthy",
         "service": "wafer-defect-detection",
+        "version": "2.0.0",
         "db_connected": db_connected,
-        "mqtt_consumer": mqtt_consumer.get_stats(),
+        "redis_connected": stream_bus.is_connected,
+        "mqtt_ingestor": mqtt_ingestor.get_stats(),
     }

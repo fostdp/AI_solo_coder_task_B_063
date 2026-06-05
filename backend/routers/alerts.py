@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Optional
 from services.data_store import DataStore
 from models import AlertCreate, AlertResponse, AlertLevel, AlertStatus
+from modules.alarm_aggregator import alarm_aggregator
 import uuid
 
 router = APIRouter()

@@ -184,8 +184,26 @@ class DataStore:
         if db_connected:
             return await db.alerts.aggregate(pipeline).to_list(100)
         alerts = get_mem_alerts()
+        match_stage = {}
+        group_id_field = None
+        for stage in pipeline:
+            if "$match" in stage:
+                match_stage = stage["$match"]
+            if "$group" in stage:
+                group_id_field = stage["$group"].get("_id")
+        filtered = alerts
+        if match_stage:
+            filtered = [a for a in alerts if all(a.get(k) == v for k, v in match_stage.items())]
+        if group_id_field and group_id_field != None:
+            if isinstance(group_id_field, str) and group_id_field.startswith("$"):
+                field_name = group_id_field[1:]
+                result_map = {}
+                for a in filtered:
+                    key = a.get(field_name, None)
+                    result_map[key] = result_map.get(key, 0) + 1
+                return [{"_id": k, "count": v} for k, v in result_map.items()]
         result_map = {}
-        for a in alerts:
+        for a in filtered:
             level = a.get("level", 0)
             status = a.get("status", "unknown")
             key = (level, status)
@@ -207,8 +225,10 @@ class DataStore:
             return await cursor.to_list(limit)
         preds = get_mem_yield_predictions()
         if query:
-            filtered = [p for p in preds if all(p.get(k) == v for k, v in query.items())]
-            return filtered[:limit]
+            preds = [p for p in preds if all(p.get(k) == v for k, v in query.items())]
+        if sort:
+            for sort_key, sort_dir in reversed(sort):
+                preds = sorted(preds, key=lambda p: p.get(sort_key, ""), reverse=(sort_dir == -1))
         return preds[:limit]
 
     @staticmethod
