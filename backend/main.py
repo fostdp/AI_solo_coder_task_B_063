@@ -5,11 +5,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 import os
 from database import ensure_indexes, db_connected
-from routers import defects, yield_predict, root_cause, alerts, dashboard
+from routers import defects, yield_predict, root_cause, alerts, dashboard, classifier, virtual_metrology, hotspot, material
 from services.demo_data import load_demo_data
 from services.redis_streams import stream_bus
 from modules.mqtt_ingestor import mqtt_ingestor
 from modules.alarm_aggregator import alarm_aggregator
+from modules.defect_classifier import defect_classifier_module
+from modules.material_tracer import material_trace_module
 
 app = FastAPI(
     title="半导体晶圆缺陷检测与良率预测系统",
@@ -37,6 +39,7 @@ async def startup_event():
     await ensure_indexes()
     if db_connected:
         await load_demo_data()
+        await material_trace_module.generate_demo_bindings()
 
     redis_ok = await stream_bus.connect()
     if redis_ok:
@@ -58,6 +61,10 @@ app.include_router(yield_predict.router, prefix="/api/yield", tags=["yield"])
 app.include_router(root_cause.router, prefix="/api/root-cause", tags=["root-cause"])
 app.include_router(alerts.router, prefix="/api/alerts", tags=["alerts"])
 app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"])
+app.include_router(classifier.router, prefix="/api/classifier", tags=["classifier"])
+app.include_router(virtual_metrology.router, prefix="/api/virtual-metrology", tags=["virtual-metrology"])
+app.include_router(hotspot.router, prefix="/api/hotspot", tags=["hotspot"])
+app.include_router(material.router, prefix="/api/material", tags=["material"])
 
 
 @app.get("/")
@@ -77,4 +84,5 @@ async def health_check():
         "db_connected": db_connected,
         "redis_connected": stream_bus.is_connected,
         "mqtt_ingestor": mqtt_ingestor.get_stats(),
+        "cnn_classifier": defect_classifier_module.get_stats(),
     }

@@ -1,14 +1,26 @@
 (function () {
     let waferMap = null;
     let processAnalysis = null;
+    let cnnClassifier = null;
+    let virtualMetrology = null;
+    let hotspotComp = null;
+    let materialTrace = null;
 
     function init() {
         waferMap = new WaferMapComponent('wafer-canvas');
         processAnalysis = new ProcessAnalysisComponent();
+        cnnClassifier = new CNNClassifierComponent();
+        virtualMetrology = new VirtualMetrologyComponent();
+        hotspotComp = new HotspotComponent();
+        materialTrace = new MaterialTraceComponent();
 
         waferMap.onDefectClick = (defect) => waferMap.onDefectClick(defect);
 
         window.processAnalysis = processAnalysis;
+        window.cnnClassifier = cnnClassifier;
+        window.virtualMetrology = virtualMetrology;
+        window.hotspotComp = hotspotComp;
+        window.materialTrace = materialTrace;
 
         setupTabs();
         setupEventListeners();
@@ -27,6 +39,9 @@
                 if (tabId === 'trend') processAnalysis.loadDefectTrend();
                 if (tabId === 'ranking') processAnalysis.loadRankingData();
                 if (tabId === 'alerts') processAnalysis.loadAlerts();
+                if (tabId === 'classifier') cnnClassifier.loadWafers();
+                if (tabId === 'vm') virtualMetrology.loadWafers();
+                if (tabId === 'hotspot') hotspotComp.loadWafers();
             });
         });
     }
@@ -57,6 +72,29 @@
         document.getElementById('btn-analyze-root-cause').addEventListener('click', () => {
             processAnalysis.analyzeRootCause();
         });
+
+        document.getElementById('hotspot-toggle').addEventListener('change', () => {
+            const show = document.getElementById('hotspot-toggle').checked;
+            waferMap.setShowHotspot(show);
+        });
+
+        document.getElementById('clf-wafer-select').addEventListener('change', () => cnnClassifier.onWaferSelect());
+        document.getElementById('btn-classify').addEventListener('click', () => cnnClassifier.classify());
+        document.getElementById('btn-classify-subtype').addEventListener('click', () => cnnClassifier.classifySubtype());
+
+        document.getElementById('vm-wafer-select').addEventListener('change', () => virtualMetrology.onWaferSelect());
+        document.getElementById('btn-vm-predict').addEventListener('click', () => virtualMetrology.predict());
+        document.getElementById('btn-spc-film').addEventListener('click', () => virtualMetrology.loadSPCChart('film_thickness'));
+        document.getElementById('btn-spc-cd').addEventListener('click', () => virtualMetrology.loadSPCChart('critical_dimension'));
+
+        document.getElementById('btn-detect-hotspot').addEventListener('click', () => hotspotComp.detect());
+
+        document.getElementById('mat-scope-select').addEventListener('change', () => {
+            const scope = document.getElementById('mat-scope-select').value;
+            document.getElementById('mat-batch-group').style.display = scope === 'batch' ? 'block' : 'none';
+        });
+        document.getElementById('btn-analyze-material').addEventListener('click', () => materialTrace.analyze());
+        document.getElementById('btn-generate-demo-material').addEventListener('click', () => materialTrace.generateDemoData());
     }
 
     async function loadInitialData() {

@@ -86,3 +86,86 @@ mqtt:
   worker_count: 8
   batch_size: 500
   batch_flush_interval: 2.0
+
+cnn_classifier:
+  model_name: "efficientnet_b0"
+  num_classes: 3
+  image_size: 224
+  pretrained: true
+  model_path: "defect_classifier.pt"
+  use_onnx: false
+  onnx_model_path: "defect_classifier.onnx"
+  class_labels:
+    - particle
+    - scratch
+    - pattern
+  sub_types:
+    particle:
+      - "micro_particle"
+      - "macro_particle"
+      - "cluster_particle"
+    scratch:
+      - "mechanical_scratch"
+      - "handling_scratch"
+      - "cmp_scratch"
+    pattern:
+      - "mask_defect"
+      - "focus_drift"
+      - "exposure_error"
+
+virtual_metrology:
+  regression_model: "gradient_boosting"
+  drift_threshold: 2.0
+  calibration_window: 50
+  use_mlflow: false
+  mlflow_experiment: "virtual_metrology"
+  mlflow_tracking_uri: null
+  film_thickness:
+    model_path: "vm_film_thickness.pkl"
+    target_mean: 150.0
+    target_std: 5.0
+    ucl_offset: 3.0
+    lcl_offset: 3.0
+  critical_dimension:
+    model_path: "vm_cd.pkl"
+    target_mean: 45.0
+    target_std: 2.0
+    ucl_offset: 3.0
+    lcl_offset: 3.0
+  sensor_features:
+    - temperature
+    - pressure
+    - rf_power
+    - gas_flow
+
+hotspot_detector:
+  model_type: "geometric_ml_hybrid"
+  geometric:
+    min_feature_spacing: 5.0
+    dense_area_threshold: 0.6
+    edge_proximity_threshold: 20.0
+  ml:
+    model_path: "hotspot_model.pkl"
+    feature_radius: 30.0
+    confidence_threshold: 0.7
+  layout:
+    enabled: true
+    min_pattern_density: 0.3
+    max_feature_spacing: 15.0
+  risk_levels:
+    high: 0.8
+    medium: 0.5
+    low: 0.0
+
+material_traceability:
+  material_types:
+    - silicon_wafer
+    - photoresist
+    - chemicals
+    - gas
+    - slurry
+  correlation_test: "chi_square"
+  significance_level: 0.05
+  fisher_max_samples: 1000
+  inference_enabled: true
+  association_confidence_threshold: 0.5

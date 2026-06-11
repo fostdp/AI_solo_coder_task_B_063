@@ -77,6 +77,39 @@ async def ensure_indexes():
         await db.daily_stats.create_index("date")
         await db.daily_stats.create_index("step_id")
 
+        if "cnn_classifications" not in collections:
+            await db.create_collection("cnn_classifications")
+        await db.cnn_classifications.create_index("defect_id")
+        await db.cnn_classifications.create_index("timestamp")
+
+        if "virtual_metrology" not in collections:
+            await db.create_collection("virtual_metrology")
+        await db.virtual_metrology.create_index("wafer_id")
+        await db.virtual_metrology.create_index("step_id")
+        await db.virtual_metrology.create_index("timestamp")
+
+        if "sensor_data" not in collections:
+            await db.create_collection("sensor_data")
+        await db.sensor_data.create_index("step_id")
+        await db.sensor_data.create_index("timestamp")
+
+        if "hotspot_detections" not in collections:
+            await db.create_collection("hotspot_detections")
+        await db.hotspot_detections.create_index("wafer_id")
+        await db.hotspot_detections.create_index("timestamp")
+
+        if "material_batches" not in collections:
+            await db.create_collection("material_batches")
+        await db.material_batches.create_index("material_id", unique=True)
+        await db.material_batches.create_index("material_type")
+        await db.material_batches.create_index("batch_id")
+
+        if "material_bindings" not in collections:
+            await db.create_collection("material_bindings")
+        await db.material_bindings.create_index("wafer_id")
+        await db.material_bindings.create_index("material_batch_id")
+        await db.material_bindings.create_index([("wafer_id", 1), ("material_type", 1)])
+
         print(f"[{datetime.now()}] Database indexes ensured.")
     except Exception as e:
         print(f"[{datetime.now()}] Error ensuring indexes: {e}")

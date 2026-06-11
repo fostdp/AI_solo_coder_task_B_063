@@ -41,6 +41,10 @@
         <button class="tab-btn" data-tab="ranking">良率排行</button>
         <button class="tab-btn" data-tab="alerts">告警中心</button>
         <button class="tab-btn" data-tab="root-cause">根因分析</button>
+        <button class="tab-btn" data-tab="classifier">CNN分类</button>
+        <button class="tab-btn" data-tab="vm">虚拟量测</button>
+        <button class="tab-btn" data-tab="hotspot">热点检测</button>
+        <button class="tab-btn" data-tab="material">材料追溯</button>
     </nav>
 
     <main class="app-main">
@@ -89,6 +93,25 @@
                         </div>
                     </div>
                     <div class="panel-section">
+                        <h3>光刻热点</h3>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="hotspot-toggle"> 显示热点区域
+                            </label>
+                        </div>
+                        <div id="hotspot-legend" style="display:none;">
+                            <div class="legend-item">
+                                <span class="legend-icon legend-hotspot-high"></span> 高风险
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-icon legend-hotspot-medium"></span> 中风险
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-icon legend-hotspot-low"></span> 低风险
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-section">
                         <h3>缺陷统计</h3>
                         <div id="wafer-defect-stats" class="defect-stats">
                             <p>请选择晶圆</p>
@@ -117,6 +140,7 @@
                                 <tr><td>类型</td><td id="detail-defect-type">--</td></tr>
                                 <tr><td>坐标</td><td id="detail-coords">--</td></tr>
                                 <tr><td>严重度</td><td id="detail-severity">--</td></tr>
+                                <tr id="cnn-class-row" style="display:none;"><td>CNN分类</td><td id="detail-cnn-class">--</td></tr>
                                 <tr><td>工序</td><td id="detail-step">--</td></tr>
                                 <tr><td>时间</td><td id="detail-timestamp">--</td></tr>
                             </table>
@@ -234,11 +258,253 @@
                 </div>
             </div>
         </section>
+
+        <section class="tab-panel" id="panel-classifier">
+            <div class="classifier-layout">
+                <div class="classifier-input">
+                    <div class="panel-section">
+                        <h3>CNN缺陷自动分类</h3>
+                        <div class="form-group">
+                            <label>选择晶圆</label>
+                            <select id="clf-wafer-select" class="form-control">
+                                <option value="">请选择晶圆...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>选择缺陷</label>
+                            <select id="clf-defect-select" class="form-control">
+                                <option value="">请先选择晶圆...</option>
+                            </select>
+                        </div>
+                        <button id="btn-classify" class="btn btn-primary" disabled>CNN分类</button>
+                        <button id="btn-classify-subtype" class="btn btn-primary" style="margin-top:8px;" disabled>细分类</button>
+                    </div>
+                    <div class="panel-section">
+                        <h3>分类统计</h3>
+                        <div id="clf-stats">
+                            <p>尚未执行分类</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="classifier-results" id="classifier-results" style="display:none;">
+                    <div class="rc-card">
+                        <h3>分类结果</h3>
+                        <div class="rc-field">
+                            <span class="rc-label">预测类型</span>
+                            <span class="rc-value" id="clf-predicted-type">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">置信度</span>
+                            <span class="rc-value" id="clf-confidence">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">模型</span>
+                            <span class="rc-value" id="clf-model-name">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">推理时间</span>
+                            <span class="rc-value" id="clf-inference-time">--</span>
+                        </div>
+                    </div>
+                    <div class="rc-card">
+                        <h3>分类概率分布</h3>
+                        <div id="clf-probability-bars"></div>
+                    </div>
+                    <div class="rc-card" id="clf-subtype-card" style="display:none;">
+                        <h3>细分类结果</h3>
+                        <div class="rc-field">
+                            <span class="rc-label">主类型</span>
+                            <span class="rc-value" id="clf-sub-main-type">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">子类型</span>
+                            <span class="rc-value rc-highlight" id="clf-sub-type">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">子类型置信度</span>
+                            <span class="rc-value" id="clf-sub-confidence">--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-panel" id="panel-vm">
+            <div class="vm-layout">
+                <div class="vm-controls">
+                    <div class="panel-section">
+                        <h3>虚拟量测预测</h3>
+                        <div class="form-group">
+                            <label>晶圆ID</label>
+                            <select id="vm-wafer-select" class="form-control">
+                                <option value="">请选择晶圆...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>工序</label>
+                            <select id="vm-step-select" class="form-control">
+                                <option value="">请先选择晶圆...</option>
+                            </select>
+                        </div>
+                        <button id="btn-vm-predict" class="btn btn-primary" disabled>执行虚拟量测</button>
+                    </div>
+                    <div class="panel-section" id="vm-result-section" style="display:none;">
+                        <h3>预测结果</h3>
+                        <div class="rc-field">
+                            <span class="rc-label">膜厚预测</span>
+                            <span class="rc-value" id="vm-film-thickness">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">CD预测</span>
+                            <span class="rc-value" id="vm-cd">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">模型</span>
+                            <span class="rc-value" id="vm-model-used">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">置信度</span>
+                            <span class="rc-value" id="vm-confidence">--</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="vm-charts">
+                    <div class="chart-card chart-large">
+                        <h3>SPC控制图 - 膜厚</h3>
+                        <div class="form-group" style="margin-bottom:8px;">
+                            <label>选择工序</label>
+                            <select id="spc-step-select" class="form-control" style="width:200px;display:inline-block;">
+                                <option value="">请选择...</option>
+                            </select>
+                            <button id="btn-spc-film" class="btn btn-sm btn-primary" style="display:inline-block;width:auto;margin-left:8px;">加载</button>
+                        </div>
+                        <canvas id="spc-film-chart" height="280"></canvas>
+                    </div>
+                    <div class="chart-card chart-large">
+                        <h3>SPC控制图 - 关键尺寸</h3>
+                        <div class="form-group" style="margin-bottom:8px;">
+                            <button id="btn-spc-cd" class="btn btn-sm btn-primary" style="width:auto;">加载CD控制图</button>
+                        </div>
+                        <canvas id="spc-cd-chart" height="280"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-panel" id="panel-hotspot">
+            <div class="hotspot-layout">
+                <div class="hotspot-controls">
+                    <div class="panel-section">
+                        <h3>光刻热点检测</h3>
+                        <div class="form-group">
+                            <label>选择晶圆</label>
+                            <select id="hs-wafer-select" class="form-control">
+                                <option value="">请选择晶圆...</option>
+                            </select>
+                        </div>
+                        <button id="btn-detect-hotspot" class="btn btn-primary" disabled>检测热点</button>
+                    </div>
+                    <div class="panel-section" id="hotspot-summary-section" style="display:none;">
+                        <h3>检测结果</h3>
+                        <div class="rc-field">
+                            <span class="rc-label">热点总数</span>
+                            <span class="rc-value" id="hs-total">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">高风险</span>
+                            <span class="rc-value rc-highlight" id="hs-high-risk">--</span>
+                        </div>
+                        <div class="rc-field">
+                            <span class="rc-label">检测模型</span>
+                            <span class="rc-value" id="hs-model">--</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="hotspot-results">
+                    <div class="chart-card">
+                        <h3>热点区域列表</h3>
+                        <div class="alert-table-container">
+                            <table class="alert-table" id="hotspot-table">
+                                <thead>
+                                    <tr>
+                                        <th>区域ID</th>
+                                        <th>坐标</th>
+                                        <th>半径</th>
+                                        <th>风险分数</th>
+                                        <th>风险等级</th>
+                                        <th>模式</th>
+                                        <th>描述</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="hotspot-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-panel" id="panel-material">
+            <div class="material-layout">
+                <div class="material-controls">
+                    <div class="panel-section">
+                        <h3>原材料追溯分析</h3>
+                        <div class="form-group">
+                            <label>分析范围</label>
+                            <select id="mat-scope-select" class="form-control">
+                                <option value="all">全部晶圆</option>
+                                <option value="batch">按批次</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="mat-batch-group" style="display:none;">
+                            <label>批次ID</label>
+                            <input type="text" id="mat-batch-input" class="form-control" placeholder="输入批次ID...">
+                        </div>
+                        <div class="form-group">
+                            <label>时间窗口(小时)</label>
+                            <input type="number" id="mat-time-window" class="form-control" value="168" min="1" max="720">
+                        </div>
+                        <button id="btn-analyze-material" class="btn btn-primary">执行追溯分析</button>
+                        <button id="btn-generate-demo-material" class="btn btn-primary" style="margin-top:8px;">生成演示数据</button>
+                    </div>
+                    <div class="panel-section" id="material-summary-section" style="display:none;">
+                        <h3>分析概要</h3>
+                        <div id="mat-analysis-summary"></div>
+                    </div>
+                </div>
+                <div class="material-results">
+                    <div class="chart-card">
+                        <h3>可疑原材料批次</h3>
+                        <div class="alert-table-container">
+                            <table class="alert-table" id="material-table">
+                                <thead>
+                                    <tr>
+                                        <th>原材料类型</th>
+                                        <th>批次ID</th>
+                                        <th>检验方法</th>
+                                        <th>统计量</th>
+                                        <th>P值</th>
+                                        <th>显著</th>
+                                        <th>受影响晶圆</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="material-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
     </main>
 
     <div class="toast-container" id="toast-container"></div>
 
     <script src="/static/js/api.js"></script>
+    <script src="/static/js/cnn_classifier_component.js"></script>
+    <script src="/static/js/virtual_metrology_component.js"></script>
+    <script src="/static/js/hotspot_component.js"></script>
+    <script src="/static/js/material_trace_component.js"></script>
+    <script src="/static/js/new_features.js"></script>
     <script src="/static/js/charts.js"></script>
     <script src="/static/js/wafer_map.js"></script>
     <script src="/static/js/process_analysis.js"></script>

@@ -19,6 +19,9 @@ class WaferMapComponent {
         this._detailCache = new Map();
         this._prevHeatmapBuffers = { pos: null, int: null };
 
+        this.hotspotRegions = [];
+        this.showHotspot = false;
+
         this._initWebGL();
         this._bindEvents();
         this.draw();
@@ -109,6 +112,18 @@ class WaferMapComponent {
 
     setShowHeatmap(show) {
         this.showHeatmap = show;
+        this.draw();
+    }
+
+    setHotspotRegions(regions) {
+        this.hotspotRegions = regions || [];
+        this.draw();
+    }
+
+    setShowHotspot(show) {
+        this.showHotspot = show;
+        const legend = document.getElementById('hotspot-legend');
+        if (legend) legend.style.display = show ? 'block' : 'none';
         this.draw();
     }
 
@@ -231,6 +246,10 @@ class WaferMapComponent {
         }
 
         this._drawDefects(ctx);
+
+        if (this.showHotspot && this.hotspotRegions.length > 0) {
+            this._drawHotspotRegions(ctx);
+        }
 
         if (this.hoveredDefect) {
             this._drawTooltip(ctx, this.hoveredDefect);
@@ -418,6 +437,40 @@ class WaferMapComponent {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
+    }
+
+    _drawHotspotRegions(ctx) {
+        const riskColors = {
+            high: { fill: 'rgba(239, 83, 80, 0.15)', stroke: 'rgba(239, 83, 80, 0.8)' },
+            medium: { fill: 'rgba(255, 167, 38, 0.15)', stroke: 'rgba(255, 167, 38, 0.8)' },
+            low: { fill: 'rgba(255, 202, 40, 0.1)', stroke: 'rgba(255, 202, 40, 0.6)' },
+        };
+
+        for (const region of this.hotspotRegions) {
+            const sx = this.centerX + region.x * this.scale;
+            const sy = this.centerY - region.y * this.scale;
+            const sr = region.radius * this.scale;
+
+            const colors = riskColors[region.risk_level] || riskColors.low;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+            ctx.fillStyle = colors.fill;
+            ctx.fill();
+            ctx.strokeStyle = colors.stroke;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 3]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.font = '10px Microsoft YaHei, sans-serif';
+            ctx.fillStyle = colors.stroke;
+            ctx.textAlign = 'center';
+            ctx.fillText(region.risk_level.toUpperCase(), sx, sy - sr - 4);
+            ctx.fillText(region.risk_score.toFixed(2), sx, sy + 4);
+            ctx.restore();
+        }
     }
 
     async loadWaferList() {
